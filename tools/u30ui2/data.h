@@ -29,7 +29,7 @@ struct data {
 	char bat_health[16];
 	/* modem */
 	int sim, rsrp, rsrq, sinr, bars, act, reg, roaming;
-	int band, earfcn, pci;
+	int band, earfcn, pci, nr;
 	char oper[32], net[8], cell[12], tac[8], apn[40];
 	/* wan and traffic */
 	int wan_up, data_on;
