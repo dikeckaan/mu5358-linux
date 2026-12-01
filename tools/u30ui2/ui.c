@@ -355,7 +355,7 @@ static void draw_home(void)
 		text_fit(FONT_MEDIUM, 14, 120, TOP(40, 14), ALIGN_CENTER, K_FG, S.oper, 150);
 	if (S.rsrp) {
 		if (S.band)
-			snprintf(b, sizeof(b), "%s B%d · %d dBm%s", S.net, S.band, S.rsrp, S.roaming ? " · R" : "");
+			snprintf(b, sizeof(b), "%s %c%d · %d dBm%s", S.net, S.nr ? 'n' : 'B', S.band, S.rsrp, S.roaming ? " · R" : "");
 		else
 			snprintf(b, sizeof(b), "%s · %d dBm", S.net, S.rsrp);
 	} else {
@@ -407,7 +407,7 @@ static void draw_net(void)
 	}
 	row(90, T(S_OPERATOR), S.oper[0] ? S.oper : T(S.sim ? S_SEARCHING : S_NO_SIM), K_FG);
 	if (S.band)
-		snprintf(b, sizeof(b), "%s B%d · %d", S.net, S.band, S.earfcn);
+		snprintf(b, sizeof(b), "%s %c%d · %d", S.net, S.nr ? 'n' : 'B', S.band, S.earfcn);
 	else
 		snprintf(b, sizeof(b), "%s", S.net[0] ? S.net : "-");
 	row(108, T(S_BAND), b, K_FG);

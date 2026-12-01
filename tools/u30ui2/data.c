@@ -76,6 +76,7 @@ static const char *oper_name(const char *num)
 	static const struct { const char *num, *name; } ops[] = {
 		{"28601", "Turkcell"}, {"28602", "Vodafone"}, {"28603", "Türk Telekom"}, {"28604", "Türk Telekom"},
 		{"46000", "China Mobile"}, {"46001", "China Unicom"}, {"46011", "China Telecom"},
+		{"46015", "China Broadnet"},
 	};
 	unsigned i;
 
@@ -422,12 +423,20 @@ static void collect_modem(struct data *d)
 	d->roaming = stat == 5;
 	run(AT " 'AT+CESQ' 2>/dev/null", b, sizeof(b));
 	d->rsrp = d->rsrq = 0;
-	if (sscanf(b, "+CESQ: %d,%d,%d,%d,%d,%d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) == 6 && v[5] != 255) {
-		d->rsrp = v[5] - 141;
-		d->rsrq = v[4] != 255 ? v[4] / 2 - 19 : 0;
+	{
+		int n = sscanf(b, "+CESQ: %d,%d,%d,%d,%d,%d,%d,%d,%d",
+			       &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8]);
+		if (n >= 6 && v[5] != 255) {
+			d->rsrp = v[5] - 141;
+			d->rsrq = v[4] != 255 ? v[4] / 2 - 19 : 0;
+		} else if (n >= 8 && v[7] != 255 && v[7] != 65535) {
+			/* 5G NR SA: LTE fields (v[4..5]) are 255; SS-RSRQ and SS-RSRP are in v[6..7] */
+			d->rsrp = v[7] - 157;
+			d->rsrq = (v[6] != 255 && v[6] != 65535) ? v[6] / 2 - 43 : 0;
+		}
 	}
 	/* the LTE serving cell (Unisoc engineering mode): band, EARFCN, PCI, RSRP and RSRQ in hundredths */
-	d->band = d->earfcn = d->pci = d->sinr = 0;
+	d->band = d->earfcn = d->pci = d->sinr = d->nr = 0;
 	run(AT " 'AT+SPENGMD=0,6,0' 2>/dev/null", b, sizeof(b));
 	if (b[0] >= '0' && b[0] <= '9') {
 		d->band = spengmd_field(b, 0);
@@ -435,6 +444,20 @@ static void collect_modem(struct data *d)
 		d->pci = spengmd_field(b, 2);
 		if (!d->rsrp && spengmd_field(b, 3) < 0)
 			d->rsrp = spengmd_field(b, 3) / 100;
+	}
+	/* 5G NR SA fallback: when LTE serving cell is empty, query NR serving cell (band/ARFCN/PCI/RSRP/RSRQ) */
+	if (!d->band) {
+		run(AT " 'AT+SPENGMD=0,14,1' 2>/dev/null", b, sizeof(b));
+		if (b[0] >= '0' && b[0] <= '9' && spengmd_field(b, 0) > 0) {
+			d->band = spengmd_field(b, 0);
+			d->earfcn = spengmd_field(b, 1);
+			d->pci = spengmd_field(b, 2);
+			d->nr = 1;
+			if (spengmd_field(b, 3) < 0)
+				d->rsrp = spengmd_field(b, 3) / 100;
+			if (spengmd_field(b, 4) < 0)
+				d->rsrq = spengmd_field(b, 4) / 100;
+		}
 	}
 	d->bars = !d->rsrp ? 0 : d->rsrp >= -85 ? 5 : d->rsrp >= -95 ? 4 : d->rsrp >= -105 ? 3 : d->rsrp >= -115 ? 2 : 1;
 }
